@@ -1,0 +1,459 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser() &&
+        request.auth.token.email == 'jaelaniyasin9@gmail.com';
+    }
+
+    function userDocExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userDocData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isApprovedUser() {
+      return isVerifiedUser() && (
+        isBootstrapAdmin() ||
+        (userDocExists() && userDocData().status == 'approved')
+      );
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        isBootstrapAdmin() ||
+        (userDocExists() && userDocData().status == 'approved' && userDocData().role == 'admin')
+      );
+    }
+
+    function isCalonKades() {
+      return isApprovedUser() && userDocExists() && userDocData().role == 'calon_kades';
+    }
+
+    // Admin Utama & Calon Kepala Desa: hak akses penuh melihat semua data hasil inputan
+    function isFullAccess() {
+      return isAdmin() || isCalonKades();
+    }
+
+    // Tim Pemenangan, Kordus, Koordinator TPS, Saksi, Relawan Door-to-Door: hanya input pemilih
+    function isFieldOperator() {
+      return isApprovedUser() && userDocExists() &&
+        userDocData().role in ['tim_pemenangan', 'kordus', 'koordinator_tps', 'saksi', 'relawan'];
+    }
+
+    function isStaff() {
+      return isFullAccess() || isFieldOperator();
+    }
+
+    function inviteKey() {
+      return request.auth.token.email.lower().replace('[^a-z0-9_\\-]', '_');
+    }
+
+    function hasValidInvite() {
+      return request.auth.token.email is string &&
+        exists(/databases/$(database)/documents/user_invites/$(inviteKey())) &&
+        get(/databases/$(database)/documents/user_invites/$(inviteKey())).data.email == request.auth.token.email.lower();
+    }
+
+    function inviteData() {
+      return get(/databases/$(database)/documents/user_invites/$(inviteKey())).data;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidDusun(val) {
+      return val in ['Dusun Batu Nampar', 'Dusun Batu Nampar Selatan', 'Dusun Temayang'];
+    }
+
+    function isValidTps(val) {
+      return val in ['TPS 1', 'TPS 2', 'TPS 3', 'TPS 4', 'TPS 5'];
+    }
+
+    function isValidNik(val) {
+      return val is string && val.size() == 16 && val.matches('^[0-9]{16}$');
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'status', 'title', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'role', 'status', 'requestedRole', 'title', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.role in ['admin', 'calon_kades', 'tim_pemenangan', 'kordus', 'koordinator_tps', 'saksi', 'relawan', 'pending'] &&
+        data.status in ['approved', 'pending', 'suspended'] &&
+        (!('requestedRole' in data) || data.requestedRole in ['calon_kades', 'tim_pemenangan', 'kordus', 'koordinator_tps', 'saksi', 'relawan']) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserInvite(data) {
+      return data.keys().hasAll(['email', 'role', 'title', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'role', 'title', 'createdBy', 'createdAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 128 &&
+        data.role in ['admin', 'calon_kades', 'tim_pemenangan', 'kordus', 'koordinator_tps', 'saksi', 'relawan'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDptRecord(data) {
+      return data.keys().hasAll(['nik', 'fullName', 'gender', 'dusun', 'rtRw', 'tps', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['nik', 'fullName', 'gender', 'dusun', 'rtRw', 'tps', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isValidNik(data.nik) &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+        data.gender in ['L', 'P'] &&
+        isValidDusun(data.dusun) &&
+        data.rtRw is string && data.rtRw.size() >= 1 && data.rtRw.size() <= 20 &&
+        isValidTps(data.tps) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVoterRecord(data) {
+      return data.keys().hasAll(['nik', 'fullName', 'phone', 'dusun', 'rtRw', 'tps', 'status', 'recruiterName', 'recordedDate', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['nik', 'fullName', 'phone', 'dusun', 'rtRw', 'tps', 'status', 'recruiterName', 'recordedDate', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isValidNik(data.nik) &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+        data.phone is string && data.phone.size() <= 25 &&
+        isValidDusun(data.dusun) &&
+        data.rtRw is string && data.rtRw.size() >= 1 && data.rtRw.size() <= 20 &&
+        isValidTps(data.tps) &&
+        data.status in ['Pasti Pilih No. 01', 'Ragu-ragu / Perlu Pendekatan', 'Condong ke Lawan', 'Belum Menentukan'] &&
+        data.recruiterName is string && data.recruiterName.size() >= 1 && data.recruiterName.size() <= 120 &&
+        data.recordedDate is string && data.recordedDate.size() >= 1 && data.recordedDate.size() <= 20 &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTeamMember(data) {
+      return data.keys().hasAll(['name', 'role', 'area', 'phone', 'active', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'role', 'area', 'phone', 'active', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.role in ['Tim Pemenangan', 'Koordinator Dusun', 'Koordinator TPS', 'Relawan Door-to-Door'] &&
+        data.area is string && data.area.size() >= 1 && data.area.size() <= 160 &&
+        data.phone is string && data.phone.size() >= 1 && data.phone.size() <= 25 &&
+        data.active is bool &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWitnessRecord(data) {
+      return data.keys().hasAll(['tps', 'type', 'name', 'phone', 'status', 'notes', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['tps', 'type', 'name', 'phone', 'status', 'notes', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isValidTps(data.tps) &&
+        data.type in ['Saksi Utama', 'Saksi Cadangan'] &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.phone is string && data.phone.size() >= 1 && data.phone.size() <= 25 &&
+        data.status in ['Terdaftar', 'Sudah Bimtek', 'Hadir di TPS (Check-in)', 'Laporan C1 Selesai'] &&
+        data.notes is string && data.notes.size() <= 500 &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRealCountEntry(data) {
+      return data.keys().hasAll(['tps', 'entered', 'votes01', 'votes02', 'votes03', 'invalidVotes', 'updatedAtLabel', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['tps', 'entered', 'votes01', 'votes02', 'votes03', 'invalidVotes', 'updatedAtLabel', 'updatedBy', 'updatedAt']) &&
+        isValidTps(data.tps) &&
+        data.entered is bool &&
+        data.votes01 is int && data.votes01 >= 0 && data.votes01 <= 10000 &&
+        data.votes02 is int && data.votes02 >= 0 && data.votes02 <= 10000 &&
+        data.votes03 is int && data.votes03 >= 0 && data.votes03 <= 10000 &&
+        data.invalidVotes is int && data.invalidVotes >= 0 && data.invalidVotes <= 10000 &&
+        data.updatedAtLabel is string && data.updatedAtLabel.size() <= 32 &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCampaignMeta(data) {
+      return data.keys().hasAll(['initialized', 'seededBy', 'updatedAt']) &&
+        data.keys().hasOnly(['initialized', 'seededBy', 'updatedAt']) &&
+        data.initialized is bool &&
+        isValidId(data.seededBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCampaignSummary(data) {
+      return data.keys().hasAll([
+          'dptCount', 'votersTotal', 'pasti01', 'ragu', 'lawan', 'belum',
+          'activeTeamCount', 'batuNamparPasti', 'batuNamparSelatanPasti', 'temayangPasti', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'dptCount', 'votersTotal', 'pasti01', 'ragu', 'lawan', 'belum',
+          'activeTeamCount', 'batuNamparPasti', 'batuNamparSelatanPasti', 'temayangPasti', 'updatedAt'
+        ]) &&
+        data.dptCount is int && data.dptCount >= 0 &&
+        data.votersTotal is int && data.votersTotal >= 0 &&
+        data.pasti01 is int && data.pasti01 >= 0 &&
+        data.ragu is int && data.ragu >= 0 &&
+        data.lawan is int && data.lawan >= 0 &&
+        data.belum is int && data.belum >= 0 &&
+        data.activeTeamCount is int && data.activeTeamCount >= 0 &&
+        data.batuNamparPasti is int && data.batuNamparPasti >= 0 &&
+        data.batuNamparSelatanPasti is int && data.batuNamparSelatanPasti >= 0 &&
+        data.temayangPasti is int && data.temayangPasti >= 0 &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Connection test document (authenticated only)
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    // Users (no PII stored here; email isolated in /users/{userId}/private/info)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUser(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (isBootstrapAdmin() && incoming().role == 'admin' && incoming().status == 'approved') ||
+          (!isBootstrapAdmin() && hasValidInvite() && incoming().role == inviteData().role && incoming().status == 'approved') ||
+          (!isBootstrapAdmin() && !hasValidInvite() && incoming().role == 'pending' && incoming().status == 'pending')
+        );
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'status', 'title', 'displayName', 'updatedAt'])) ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'requestedRole', 'updatedAt']))
+        );
+
+      allow delete: if isAdmin() && isValidId(userId) && userId != request.auth.uid;
+
+      // Split PII subcollection
+      match /private/{docId} {
+        allow get: if isSignedIn() && isValidId(userId) && docId == 'info' && (isOwner(userId) || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          docId == 'info' &&
+          (isOwner(userId) || isAdmin()) &&
+          isValidUserPrivate(incoming()) &&
+          incoming().uid == userId &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          docId == 'info' &&
+          (isOwner(userId) || isAdmin()) &&
+          isValidUserPrivate(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+      }
+    }
+
+    // Pre-approved invites keyed by sanitized lowercase email
+    match /user_invites/{inviteId} {
+      allow get: if isVerifiedUser() && isValidId(inviteId) && (
+        isAdmin() ||
+        (
+          request.auth.token.email is string &&
+          inviteId == inviteKey() &&
+          (resource == null || existing().email == request.auth.token.email.lower())
+        )
+      );
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(inviteId) &&
+        isValidUserInvite(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(inviteId) &&
+        isValidUserInvite(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['role', 'title']);
+      allow delete: if isAdmin() && isValidId(inviteId);
+    }
+
+    // DPT Master Records: Full list only for Admin & Calon Kades; exact NIK lookup for field operators
+    match /dpt_records/{recordId} {
+      allow get: if isValidId(recordId) && (
+        isFullAccess() ||
+        (isFieldOperator() && recordId.matches('^dpt_[0-9]{16}$'))
+      );
+      allow list: if isFullAccess();
+      allow create: if isFullAccess() &&
+        isValidId(recordId) &&
+        isValidDptRecord(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isFullAccess() &&
+        isValidId(recordId) &&
+        isValidDptRecord(incoming()) &&
+        incoming().nik == existing().nik &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'gender', 'dusun', 'rtRw', 'tps', 'updatedAt']);
+      allow delete: if isFullAccess() && isValidId(recordId);
+    }
+
+    // Voters & Supporters: Full Access sees all; Field Operators can ONLY create & read/manage their own inputs
+    match /voters/{voterId} {
+      allow get: if isValidId(voterId) && (
+        isFullAccess() ||
+        (isFieldOperator() && (resource == null || existing().createdBy == request.auth.uid))
+      );
+      allow list: if isFullAccess() || (isFieldOperator() && existing().createdBy == request.auth.uid);
+      allow create: if isStaff() &&
+        isValidId(voterId) &&
+        isValidVoterRecord(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(voterId) &&
+        isValidVoterRecord(incoming()) &&
+        incoming().nik == existing().nik &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isFullAccess() && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'dusun', 'rtRw', 'tps', 'status', 'recruiterName', 'recordedDate', 'updatedAt'])) ||
+          (isFieldOperator() && existing().createdBy == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'phone', 'updatedAt']))
+        );
+      allow delete: if isValidId(voterId) && (
+        isFullAccess() ||
+        (isFieldOperator() && existing().createdBy == request.auth.uid)
+      );
+    }
+
+    // Team Members (Full Access only)
+    match /team_members/{memberId} {
+      allow get: if isValidId(memberId) && isFullAccess();
+      allow list: if isFullAccess();
+      allow create: if isFullAccess() &&
+        isValidId(memberId) &&
+        isValidTeamMember(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isFullAccess() &&
+        isValidId(memberId) &&
+        isValidTeamMember(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'area', 'phone', 'active', 'updatedAt']);
+      allow delete: if isFullAccess() && isValidId(memberId);
+    }
+
+    // Witnesses (Full Access only)
+    match /witnesses/{witnessId} {
+      allow get: if isValidId(witnessId) && isFullAccess();
+      allow list: if isFullAccess();
+      allow create: if isFullAccess() &&
+        isValidId(witnessId) &&
+        isValidWitnessRecord(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isFullAccess() &&
+        isValidId(witnessId) &&
+        isValidWitnessRecord(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['tps', 'type', 'name', 'phone', 'status', 'notes', 'updatedAt']);
+      allow delete: if isFullAccess() && isValidId(witnessId);
+    }
+
+    // Real Count (Full Access only)
+    match /real_count/{tpsId} {
+      allow get: if isValidId(tpsId) && isFullAccess();
+      allow list: if isFullAccess();
+      allow create: if isFullAccess() &&
+        isValidId(tpsId) &&
+        isValidRealCountEntry(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isFullAccess() &&
+        isValidId(tpsId) &&
+        isValidRealCountEntry(incoming()) &&
+        incoming().tps == existing().tps &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['entered', 'votes01', 'votes02', 'votes03', 'invalidVotes', 'updatedAtLabel', 'updatedBy', 'updatedAt']);
+      allow delete: if isFullAccess() && isValidId(tpsId);
+    }
+
+    // Campaign Initialization Metadata (Full Access read, Admin write)
+    match /campaign_meta/{docId} {
+      allow get: if isValidId(docId) && isFullAccess();
+      allow create: if isAdmin() &&
+        docId == 'config' &&
+        isValidCampaignMeta(incoming()) &&
+        incoming().seededBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        docId == 'config' &&
+        isValidCampaignMeta(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['initialized', 'seededBy', 'updatedAt']);
+    }
+
+    // Non-PII Campaign Summary (Full Access only)
+    match /campaign_summary/{docId} {
+      allow get: if docId == 'latest' && isFullAccess();
+      allow create, update: if isFullAccess() &&
+        docId == 'latest' &&
+        isValidCampaignSummary(incoming()) &&
+        incoming().updatedAt == request.time;
+    }
+  }
+}

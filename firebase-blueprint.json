@@ -1,0 +1,508 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna dan peran akses (RBAC) tim pemenangan tanpa PII email/telepon.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "admin",
+            "calon_kades",
+            "tim_pemenangan",
+            "kordus",
+            "koordinator_tps",
+            "saksi",
+            "relawan",
+            "pending"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["approved", "pending", "suspended"]
+        },
+        "requestedRole": {
+          "type": "string",
+          "enum": [
+            "calon_kades",
+            "tim_pemenangan",
+            "kordus",
+            "koordinator_tps",
+            "saksi",
+            "relawan"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "role", "status", "title", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Informasi PII privat pengguna (email) yang terisolasi.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "UserInvite": {
+      "title": "UserInvite",
+      "description": "Pra-persetujuan akun Google berdasarkan sanitasi email yang dibuat oleh Admin.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 128
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "admin",
+            "calon_kades",
+            "tim_pemenangan",
+            "kordus",
+            "koordinator_tps",
+            "saksi",
+            "relawan"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "title", "createdBy", "createdAt"]
+    },
+    "DptRecord": {
+      "title": "DptRecord",
+      "description": "Basis data Daftar Pemilih Tetap (DPT) Desa Batu Nampar Selatan.",
+      "type": "object",
+      "properties": {
+        "nik": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 16,
+          "pattern": "^[0-9]{16}$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["L", "P"]
+        },
+        "dusun": {
+          "type": "string",
+          "enum": ["Dusun Batu Nampar", "Dusun Batu Nampar Selatan", "Dusun Temayang"]
+        },
+        "rtRw": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "tps": {
+          "type": "string",
+          "enum": ["TPS 1", "TPS 2", "TPS 3", "TPS 4", "TPS 5"]
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["nik", "fullName", "gender", "dusun", "rtRw", "tps", "createdBy", "createdAt", "updatedAt"]
+    },
+    "VoterRecord": {
+      "title": "VoterRecord",
+      "description": "Data pemilih & pendukung Calon No. 01 yang terverifikasi DPT.",
+      "type": "object",
+      "properties": {
+        "nik": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 16,
+          "pattern": "^[0-9]{16}$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 25
+        },
+        "dusun": {
+          "type": "string",
+          "enum": ["Dusun Batu Nampar", "Dusun Batu Nampar Selatan", "Dusun Temayang"]
+        },
+        "rtRw": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "tps": {
+          "type": "string",
+          "enum": ["TPS 1", "TPS 2", "TPS 3", "TPS 4", "TPS 5"]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Pasti Pilih No. 01",
+            "Ragu-ragu / Perlu Pendekatan",
+            "Condong ke Lawan",
+            "Belum Menentukan"
+          ]
+        },
+        "recruiterName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "recordedDate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "nik",
+        "fullName",
+        "phone",
+        "dusun",
+        "rtRw",
+        "tps",
+        "status",
+        "recruiterName",
+        "recordedDate",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TeamMember": {
+      "title": "TeamMember",
+      "description": "Anggota tim pemenangan, koordinator dusun/TPS, dan relawan.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "Tim Pemenangan",
+            "Koordinator Dusun",
+            "Koordinator TPS",
+            "Relawan Door-to-Door"
+          ]
+        },
+        "area": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 25
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "role", "area", "phone", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "WitnessRecord": {
+      "title": "WitnessRecord",
+      "description": "Penugasan dan laporan kesiapan Saksi TPS (TPS 1 s.d. TPS 5).",
+      "type": "object",
+      "properties": {
+        "tps": {
+          "type": "string",
+          "enum": ["TPS 1", "TPS 2", "TPS 3", "TPS 4", "TPS 5"]
+        },
+        "type": {
+          "type": "string",
+          "enum": ["Saksi Utama", "Saksi Cadangan"]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 25
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Terdaftar",
+            "Sudah Bimtek",
+            "Hadir di TPS (Check-in)",
+            "Laporan C1 Selesai"
+          ]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["tps", "type", "name", "phone", "status", "notes", "createdBy", "createdAt", "updatedAt"]
+    },
+    "RealCountTpsEntry": {
+      "title": "RealCountTpsEntry",
+      "description": "Hasil perhitungan suara Real Count per TPS.",
+      "type": "object",
+      "properties": {
+        "tps": {
+          "type": "string",
+          "enum": ["TPS 1", "TPS 2", "TPS 3", "TPS 4", "TPS 5"]
+        },
+        "entered": {
+          "type": "boolean"
+        },
+        "votes01": {
+          "type": "number"
+        },
+        "votes02": {
+          "type": "number"
+        },
+        "votes03": {
+          "type": "number"
+        },
+        "invalidVotes": {
+          "type": "number"
+        },
+        "updatedAtLabel": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "tps",
+        "entered",
+        "votes01",
+        "votes02",
+        "votes03",
+        "invalidVotes",
+        "updatedAtLabel",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "CampaignMeta": {
+      "title": "CampaignMeta",
+      "description": "Metadata inisialisasi database kampanye.",
+      "type": "object",
+      "properties": {
+        "initialized": {
+          "type": "boolean"
+        },
+        "seededBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["initialized", "seededBy", "updatedAt"]
+    },
+    "CampaignSummary": {
+      "title": "CampaignSummary",
+      "description": "Ringkasan agregat non-PII untuk dashboard peran Saksi TPS.",
+      "type": "object",
+      "properties": {
+        "dptCount": { "type": "number" },
+        "votersTotal": { "type": "number" },
+        "pasti01": { "type": "number" },
+        "ragu": { "type": "number" },
+        "lawan": { "type": "number" },
+        "belum": { "type": "number" },
+        "activeTeamCount": { "type": "number" },
+        "batuNamparPasti": { "type": "number" },
+        "batuNamparSelatanPasti": { "type": "number" },
+        "temayangPasti": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "dptCount",
+        "votersTotal",
+        "pasti01",
+        "ragu",
+        "lawan",
+        "belum",
+        "activeTeamCount",
+        "batuNamparPasti",
+        "batuNamparSelatanPasti",
+        "temayangPasti",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil pengguna dan peran akses (Admin, Korlap, Saksi, Pending)."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Data email privat pengguna terisolasi."
+    },
+    "/user_invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/UserInvite" },
+      "description": "Pra-persetujuan anggota tim berdasarkan hash email."
+    },
+    "/dpt_records/{recordId}": {
+      "schema": { "$ref": "#/entities/DptRecord" },
+      "description": "Basis data DPT Desa Batu Nampar Selatan bersama."
+    },
+    "/voters/{voterId}": {
+      "schema": { "$ref": "#/entities/VoterRecord" },
+      "description": "Data pemilih & pendukung Calon No. 01 bersama."
+    },
+    "/team_members/{memberId}": {
+      "schema": { "$ref": "#/entities/TeamMember" },
+      "description": "Daftar anggota Tim Pemenangan bersama."
+    },
+    "/witnesses/{witnessId}": {
+      "schema": { "$ref": "#/entities/WitnessRecord" },
+      "description": "Daftar Saksi TPS bersama."
+    },
+    "/real_count/{tpsId}": {
+      "schema": { "$ref": "#/entities/RealCountTpsEntry" },
+      "description": "Input hasil Real Count per TPS bersama."
+    },
+    "/campaign_meta/{docId}": {
+      "schema": { "$ref": "#/entities/CampaignMeta" },
+      "description": "Status inisialisasi awal basis data kampanye."
+    },
+    "/campaign_summary/{docId}": {
+      "schema": { "$ref": "#/entities/CampaignSummary" },
+      "description": "Statistik agregat non-PII untuk tampilan dashboard."
+    }
+  }
+}
